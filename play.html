@@ -42,8 +42,13 @@ button.small{padding:5px 9px;font-size:12px}
 .curve .bar{background:#1a1a1a;margin:0 auto;width:70%;min-height:2px}
 #buildSummary{font-size:12px;line-height:1.7}
 /* battle */
-.pbar{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid #ddd;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:12px}
-.pbar .who{font-weight:700;font-size:13px}
+.pbar{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border:1px solid #ddd;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:12px}
+.pbar .who{font-weight:700;font-size:13px;flex:none}
+.pbar .barrier{display:flex;align-items:center;gap:5px;flex:none}
+.pbar .bcards{display:flex;gap:3px}
+.pbar .bcardback{width:16px;height:23px;border:1.5px solid #1a1a1a;border-radius:3px;background:#1a1a1a;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3px #1a1a1a}
+.pbar .bcardback.broken{background:#c8c8c8;border-color:#a8a8a8;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3px #c8c8c8}
+.pbar .stats{text-align:right}
 .pbar.turn{border-color:#1a1a1a;box-shadow:0 0 0 1px #1a1a1a inset}
 .field{display:flex;gap:6px;min-height:118px;align-items:center;background:#ececea;border:1px dashed #bbb;border-radius:8px;padding:6px;overflow-x:auto}
 .unit{flex:0 0 104px;height:104px;overflow:hidden;background:#fff;border:2px solid #1a1a1a;border-radius:8px;padding:5px 6px;text-align:left;position:relative;transition:transform .25s}
@@ -306,7 +311,7 @@ function initBuilderFilters(){
 /* ===== 対戦エンジン ===== */
 let G=null,uidSeq=1,busy=false;
 function newPlayer(name,isAI,cards){
-return {name,isAI,deck:shuffle(cards.slice()),hand:[],guard:[],mana:[],grave:[],field:[],
+return {name,isAI,deck:shuffle(cards.slice()),hand:[],guard:[],guardMax:5,mana:[],grave:[],field:[],
 budget:0,manaPlaced:false,relicUsed:{},no26Used:false,revive52Used:false,has52:cards.includes(52)};
 }
 function log(msg){if(!G)return;G.logs.push(msg);if(G.logs.length>120)G.logs.shift();renderLog();}
@@ -875,7 +880,10 @@ function renderLog(){const el=$("log");if(!el||!G)return;el.textContent=G.logs.j
 function barHTML(p,label){
 const remain=p.mana.length-p.budget;
 const revive52=p.has52?`　守り手復活${p.revive52Used?"使用済み":"未使用"}`:"";
-return `<span class="who">${esc(label)}</span><span>バリア${p.guard.length}　マナ${p.mana.length}（残り予算${remain}）　山札${p.deck.length}　手札${p.hand.length}　墓地${p.grave.length}${revive52}</span>`;
+p.guardMax=Math.max(p.guardMax||5,p.guard.length);
+let bcards="";
+for(let i=0;i<p.guardMax;i++)bcards+=`<span class="bcardback${i<p.guard.length?"":" broken"}"></span>`;
+return `<span class="who">${esc(label)}</span><span class="barrier"><span>バリア</span><span class="bcards" role="img" aria-label="バリア残り${p.guard.length}枚" title="バリア残り${p.guard.length}枚">${bcards}</span></span><span class="stats">マナ${p.mana.length}（残り予算${remain}）　山札${p.deck.length}　手札${p.hand.length}　墓地${p.grave.length}${revive52}</span>`;
 }
 function fieldHTML(p,ownerIdx){
 if(!p.field.length)return '<div class="empty">場にカードがありません</div>';
