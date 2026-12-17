@@ -2,6 +2,34 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-CD862GQXMV"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-CD862GQXMV');
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t.closest && t.closest('#btnStart')) {
+      gtag('event', 'play_start', { link_text: '対戦開始' });
+      return;
+    }
+    var a = t.closest ? t.closest('a[href]') : null;
+    if (!a) return;
+    var href = a.getAttribute('href') || '';
+    var text = (a.textContent || '').trim();
+    if (/\.(pdf|zip)(\?|#|$)/i.test(href) || a.hasAttribute('download')) {
+      gtag('event', 'download_click', {
+        file_name: href.split('/').pop().split(/[?#]/)[0],
+        link_url: a.href,
+        link_text: text
+      });
+    } else if (/(^|\/)play\.html(\?|#|$)/.test(href) && a.classList.contains('btn')) {
+      gtag('event', 'play_start', { link_url: a.href, link_text: text });
+    }
+  });
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>in chronicle テストプレイ</title>
 <style>
