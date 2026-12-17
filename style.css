@@ -1,0 +1,26 @@
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;color:#111;background:#fff;line-height:1.8}
+header{border-bottom:3px solid #111;padding:20px 16px 12px;text-align:center}
+header img{max-width:min(420px,85vw);height:auto}
+.tagline{margin:6px 0 0;font-weight:bold}
+nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:12px 8px;border-bottom:1px solid #ccc}
+nav a{color:#111;text-decoration:none;border:2px solid #111;border-radius:999px;padding:4px 16px;font-weight:bold;background:#fff}
+nav a:hover{background:#111;color:#fff}
+main{max-width:880px;margin:0 auto;padding:8px 16px 48px}
+h1{font-size:1.5rem;border-bottom:3px solid #111;padding-bottom:6px}
+h2{font-size:1.2rem;margin-top:36px;border-left:8px solid #111;padding-left:10px}
+a{color:#111}
+.btn{display:inline-block;border:3px solid #111;border-radius:12px;padding:12px 22px;font-weight:bold;text-decoration:none;margin:6px 6px 6px 0;background:#fff}
+.btn:hover{background:#111;color:#fff}
+.btn.main{background:#111;color:#fff}
+.btn.main:hover{background:#444}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+.cards figure{margin:0;text-align:center}
+.cards img{width:100%;height:auto;border:1px solid #999;border-radius:8px}
+.cards figcaption{font-size:.8rem;line-height:1.4}
+.note{border:2px dashed #666;border-radius:12px;padding:12px 16px;background:#fafafa}
+footer{border-top:1px solid #ccc;text-align:center;padding:20px 16px;font-size:.85rem;color:#444}
+ol.rules li{margin-bottom:8px}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid #999;padding:6px 10px;text-align:left}
+th{background:#eee}
