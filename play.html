@@ -221,9 +221,12 @@ function toast(msg){const t=$("toast");if(!t)return;t.textContent=msg;t.style.di
 /* ===== 演出（効果音）オプション =====
    基本はOFF。録画時など使いたい時だけヘッダーのボタンで都度ONにする（保存しない）。
    音はWeb Audio APIで合成するため外部素材は使わない（権利問題なし）。
-   ペラっ：カードが場に出た時・手札に加わった時（開始時のバリア追加・バリアドロー・カード詳細を開く時も）
+   ペラっ：カードが場に出た時・手札に加わった時（開始時のバリア追加・バリアドロー・
+           カード詳細を開く／閉じる時、対象カードの選択などユーザーの操作全般も仮で）
    バリン：ユニットやバリアが破壊された時
-   ザクッ：ユニットがダメージを受けた時 */
+   ザクッ：ユニットがダメージを受けた時
+   ティロン：ゲーム開始時・勝利時
+   デデドン：敗北時 */
 let seEnabled=false,seCtx=null;
 const seLast={};
 function seEnsureCtx(){
@@ -282,6 +285,19 @@ function playSE(type,delayMs){
     /* 斬る「ザクッ」：帯域ノイズを下向きに掃く＋低い衝撃 */
     seNoise(ctx,t0,0.16,"bandpass",3200,500,1.0,0.35);
     seTone(ctx,t0,0.12,140,0.18,"sine");
+  }else if(type==="tiron"){
+    /* 明るい「ティロン」：高音を駆け上がるアルペジオ＋きらめき */
+    [1568,2093,2637].forEach((fr,i)=>{
+      seTone(ctx,t0+i*0.09,0.38,fr,0.16-i*0.03,"triangle");
+      seTone(ctx,t0+i*0.09,0.30,fr*2,0.045,"sine");
+    });
+  }else if(type==="dededon"){
+    /* 重い「デデドン」：低い打撃を3回、最後は長く沈む */
+    [[0,196,0.20],[0.17,164,0.20],[0.36,110,0.55]].forEach(([dt,fr,dur])=>{
+      seTone(ctx,t0+dt,dur,fr,0.28,"triangle");
+      seTone(ctx,t0+dt,dur,fr/2,0.20,"sine");
+      seNoise(ctx,t0+dt,Math.min(dur,0.18),"lowpass",420,80,0.7,0.22);
+    });
   }
 }
 function setSEEnabled(on){
@@ -361,6 +377,7 @@ function refreshHome(){
       <button class="small" data-act="del" data-id="${d.id}">削除</button>
     </div></div>`).join(""):'<p class="note">保存したデッキはまだありません。</p>';
   $("savedList").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+    playSE("pera"); /* 保存デッキの編集・複製・削除ボタン */
     const id=b.dataset.id;let list=loadDecks();const d=list.find(x=>String(x.id)===id);if(!d)return;
     if(b.dataset.act==="edit")openBuilder(d);
     else if(b.dataset.act==="dup"){list.push({id:Date.now()+Math.random(),name:d.name+" のコピー",cards:d.cards.slice()});saveDecks(list);refreshHome();toast("複製しました");}
@@ -399,8 +416,8 @@ function renderBuilder(){
     <button data-dec="${c.no}" ${cnt===0?"disabled":""}>−</button><span class="cnt">${cnt}</span>
     <button data-inc="${c.no}" ${cnt>=2||total>=20?"disabled":""}>＋</button></div>`;
   }).join("")||'<p class="note" style="padding:8px">該当するカードがありません</p>';
-  $("buildList").querySelectorAll("[data-inc]").forEach(b=>b.onclick=()=>{const n=b.dataset.inc;buildCounts[n]=(buildCounts[n]||0)+1;renderBuilder();});
-  $("buildList").querySelectorAll("[data-dec]").forEach(b=>b.onclick=()=>{const n=b.dataset.dec;buildCounts[n]--;if(buildCounts[n]<=0)delete buildCounts[n];renderBuilder();});
+  $("buildList").querySelectorAll("[data-inc]").forEach(b=>b.onclick=()=>{playSE("pera");const n=b.dataset.inc;buildCounts[n]=(buildCounts[n]||0)+1;renderBuilder();});
+  $("buildList").querySelectorAll("[data-dec]").forEach(b=>b.onclick=()=>{playSE("pera");const n=b.dataset.dec;buildCounts[n]--;if(buildCounts[n]<=0)delete buildCounts[n];renderBuilder();});
 }
 function initBuilderFilters(){
   const costs=[...new Set(CARDS.map(c=>c.cost))].sort((a,b)=>a-b);
@@ -409,8 +426,9 @@ function initBuilderFilters(){
   $("fAttr").innerHTML='<option value="">属性：全て</option>'+attrs.map(a=>`<option value="${a}">${a}属性</option>`).join("");
   const tribes=[...new Set(CARDS.flatMap(c=>c.tribes))];
   $("fTribe").innerHTML='<option value="">種族：全て</option>'+tribes.map(t=>`<option value="${t}">${t}</option>`).join("");
-  ["fCost","fAttr","fTribe"].forEach(id=>$(id).onchange=renderBuilder);
-  $("fText").oninput=renderBuilder;
+  ["fCost","fAttr","fTribe"].forEach(id=>$(id).onchange=()=>{playSE("pera");renderBuilder();});
+  $("fText").oninput=renderBuilder; /* 検索の入力中は鳴らさず、確定（フォーカス外し）で1回だけ */
+  $("fText").onchange=()=>playSE("pera");
 }
 
 /* ===== 対戦エンジン ===== */
@@ -458,6 +476,8 @@ log(p.name+"は山札もバリアもなく敗北");endGame(opp(p));return false;
 function endGame(winner){
 if(!G||G.over)return;G.over=true;G.winner=winner;
 log(""+winner.name+"の勝ち！");render();
+/* 勝利はティロン、敗北はデデドン（高速・AI同士の検証時は鳴らさない） */
+if(!G.fast&&!G.players[0].isAI)playSE(winner===G.players[0]?"tiron":"dededon");
 if(typeof document!=="undefined"&&!G.fast){
 setTimeout(()=>showModal(winner.isAI?"敗北…":"勝利！",
 `<div class="detail">${esc(winner.name)}の勝ちです。</div>`,
@@ -471,7 +491,9 @@ const ov=$("overlay"),m=$("modal");
 m.innerHTML=`<h3>${esc(title)}</h3>${bodyHTML||""}<div class="opts">`+
 buttons.map((b,i)=>`<button data-i="${i}" ${b.disabled?"disabled":""}>${esc(b.label)}</button>`).join("")+"</div>";
 ov.classList.add("show");
-m.querySelectorAll("button").forEach(btn=>btn.onclick=()=>{ov.classList.remove("show");res(buttons[+btn.dataset.i].value);});
+ov.onclick=e=>{if(e.target===ov)playSE("pera");}; /* 枠外タップは閉じないが操作の手応えとして仮で鳴らす */
+m.querySelectorAll("button").forEach(btn=>btn.onclick=()=>{playSE("pera");ov.classList.remove("show");ov.onclick=null;res(buttons[+btn.dataset.i].value);});
+/* ↑ 詳細の「閉じる／キャンセル」、対象カードの選択、攻撃対象、トリガー・ブロッカーの選択など全般 */
 });
 }
 async function pick(p,title,options,aiValue){
@@ -904,6 +926,7 @@ const me=newPlayer(bothAI?"AI-1":"あなた",!!bothAI,myDeck.cards);
 const ai=newPlayer("AI",true,aiDeck.cards);
 G={players:[me,ai],turn:0,firstTurn:true,over:false,winner:null,logs:[],fast:!!fast,pendingRevive52:[]};
 const myG=G;
+if(!G.fast&&!me.isAI)playSE("tiron"); /* ゲーム開始時（高速・AI同士の検証時は鳴らさない） */
 /* 演出ONの時だけ、バリア5枚を1枚ずつペラ音を鳴らしながら追加する（OFF・高速時は即時） */
 const animate=seEnabled&&!G.fast&&typeof document!=="undefined";
 if(animate){busy=true;G.setupReveal=true;render();await sleep(200);}
@@ -1052,7 +1075,7 @@ const c=CARD[no];
 await showModal("No."+String(no).padStart(2,"0")+" "+c.name,detailHTML(no),[{label:"閉じる",value:null}]);
 }
 async function onHandClick(i){
-if(busy||!G||G.over||G.turn!==0)return;
+if(busy||!G||G.over||G.turn!==0){playSE("pera");return;} /* AIのターン中など操作できない時のタップも仮で */
 const me=G.players[0],no=me.hand[i];if(no===undefined)return;
 const c=CARD[no];
 const opts=[];
@@ -1112,10 +1135,14 @@ btnSE.setAttribute("aria-pressed",on?"true":"false");
 btnSE.classList.toggle("on",on);
 if(on)playSE("pera"); /* ONにした確認の音 */
 };
-$("btnBuilder").onclick=()=>openBuilder(null);
-$("btnBackHome").onclick=()=>{refreshHome();showScreen("scrHome");};
-$("btnClearDeck").onclick=()=>{buildCounts={};editingId=null;$("buildName").value="";renderBuilder();};
+$("btnBuilder").onclick=()=>{playSE("pera");openBuilder(null);};
+$("btnBackHome").onclick=()=>{playSE("pera");refreshHome();showScreen("scrHome");};
+$("btnClearDeck").onclick=()=>{playSE("pera");buildCounts={};editingId=null;$("buildName").value="";renderBuilder();};
+$("buildName").onchange=()=>playSE("pera"); /* デッキ名の入力確定時 */
+$("selMyDeck").onchange=()=>playSE("pera"); /* デッキ選択 */
+$("selAiDeck").onchange=()=>playSE("pera");
 $("btnSaveDeck").onclick=()=>{
+playSE("pera");
 const cards=buildCards();const err=validateDeck(cards);
 if(err){toast(err);return;}
 const name=$("buildName").value.trim()||"マイデッキ";
@@ -1128,6 +1155,7 @@ toast(ok?"保存しました":"保存先が使えないため、この画面を�
 refreshHome();
 };
 $("btnExport").onclick=async()=>{
+playSE("pera");
 const cards=buildCards();const err=validateDeck(cards);
 if(err){toast(err);return;}
 const code=encodeDeck($("buildName").value.trim()||"マイデッキ",cards);
@@ -1136,6 +1164,7 @@ try{await navigator.clipboard.writeText(code);toast("コードをコピーしま
 catch(e){$("shareCode").select();toast("コードを選択しました。コピーしてください");}
 };
 $("btnImport").onclick=()=>{
+playSE("pera");
 try{
 const d=decodeDeck($("shareCode").value);
 buildCounts={};d.cards.forEach(n=>buildCounts[n]=(buildCounts[n]||0)+1);
@@ -1145,17 +1174,19 @@ editingId=null;$("buildName").value=d.name;renderBuilder();toast("取り込み�
 $("btnStart").onclick=()=>{
 const my=resolveDeck($("selMyDeck").value),ai=resolveDeck($("selAiDeck").value);
 const err=validateDeck(my.cards)||validateDeck(ai.cards);
-if(err){toast(err);return;}
+if(err){playSE("pera");toast(err);return;} /* 開始できない時。開始時はティロンが鳴る */
 showScreen("scrBattle");busy=false;
 startGame(my,ai,false);
 };
 $("btnEndTurn").onclick=async()=>{
 if(busy||!G||G.over||G.turn!==0)return;
+playSE("pera"); /* ターン終了 */
 busy=true;render();
 try{log("あなたはターンを終了した");await processEndTurnRevive52();if(!G.over)await startTurn(1);}
 finally{busy=false;render();}
 };
 $("btnQuit").onclick=()=>{
+playSE("pera"); /* やめる */
 if(G&&!G.over&&!confirm("対戦をやめてホームに戻りますか？"))return;
 if(G)G.over=true;refreshHome();showScreen("scrHome");
 };
@@ -1164,7 +1195,7 @@ initUI();
 if(typeof module!=="undefined"&&module.exports){
 module.exports={CARDS,PRESETS,CARD,validateDeck,encodeDeck,decodeDeck,startGame,startTurn,loadDecks,saveDecks,
 destroyUnit,enterField,processEndTurnRevive52,afterDestroy,playSE,setSEEnabled,getSEEnabled:()=>seEnabled,damageUnits,breakGuards,drawCards,
-getG:()=>G,setFast:()=>{if(G)G.fast=true;},showDetail,onHandClick,onFieldClick,barHTML,addToMana};
+getG:()=>G,setFast:()=>{if(G)G.fast=true;},showDetail,showModal,endGame,onHandClick,onFieldClick,barHTML,addToMana};
 }
 
 </script>
