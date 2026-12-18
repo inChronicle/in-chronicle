@@ -762,14 +762,9 @@ async function onEnter(p,u){
           n=>CARD[n].kind==="スペル"&&canCastSpell(p,n));
         if(no2!==null&&no2!==undefined){removeFromGrave(p,no2);await resolveSpell(p,no2);p.grave.push(no2);}}
       break;}
-    case 33:{const others=G.players.flatMap(q=>q.field.filter(x=>isUnit(x)&&x.uid!==u.uid).map(x=>[q,x]));
-      if(others.length){
-        const aiPair=others.slice().sort((a,b)=>effAtk(b[0],b[1])-effAtk(a[0],a[1]))[0];
-        const opts=others.map(([q,x])=>({label:(q===p?"自分":"相手")+"の"+unitLabel(q,x),value:x.uid}));
-        opts.push({label:"コピーしない",value:null});
-        const v=await pick(p,"コピーするユニットを選ぶ",opts,aiPair[1].uid);
-        if(v!==null&&v!==undefined){const t=others.find(([q,x])=>x.uid===v)[1];u.copyNo=effNo(t);u.dmg=0;
-          log("複製の幻獣は「"+effCard(u).name+"」のコピーになった");}}
+    case 33:{const healed=p.field.filter(x=>isUnit(x)&&effCard(x).attr==="光"&&x.dmg>0);
+      healed.forEach(x=>{x.dmg=0;});
+      log("「エルフの薬師」で自分の光属性ユニット全てのダメージを回復した");
       break;}
     case 39:{const ts=o.field.filter(isUnit);log("相手の全ユニットに2000ダメージ");
       await damageUnits(o,ts.map(x=>[x,2000]));break;}
@@ -827,12 +822,13 @@ async function playFromHand(p,handIdx,free){
 }
 
 /* ===== 攻撃・バリアブレイク・トリガー ===== */
-const TRIGGER_NOS=new Set([10,17,20,27,34]); /* トリガーはこの5枚のみ（No.07は文中に「トリガー」を含むが対象外） */
+const TRIGGER_NOS=new Set([10,17,20,27,33,34]); /* トリガーはこの6枚のみ（No.07は文中に「トリガー」を含むが対象外。No.33はユニット） */
 async function maybeTrigger(p,no){
 const c=CARD[no];
 if(!TRIGGER_NOS.has(no))return;
 const idx=p.hand.indexOf(no);if(idx<0)return;
-if(!canCastSpell(p,no,idx))return;
+if(c.kind==="ユニット"){if(p.field.length>=5)return;} /* 場の上限5：召喚できない時は手札に残る */
+else if(!canCastSpell(p,no,idx))return;
 let use;
 if(p.isAI){
 const o=opp(p);
@@ -841,8 +837,8 @@ else if(no===17)use=p.hand.length>=3;
 else use=true;
 }else{
 use=await showModal("トリガー発動？",
-`<div class="detail">「${esc(c.name)}」をコストなしで使えます。<br>${esc(c.text)}</div>`,
-[{label:"使う",value:true},{label:"使わない",value:false}]);
+`<div class="detail">「${esc(c.name)}」をコストなしで${c.kind==="ユニット"?"召喚":"使"}えます。<br>${esc(c.text)}</div>`,
+[{label:c.kind==="ユニット"?"召喚する":"使う",value:true},{label:c.kind==="ユニット"?"召喚しない":"使わない",value:false}]);
 }
 if(use){const i=p.hand.indexOf(no);if(i>=0){log(p.name+"はトリガー「"+c.name+"」を発動");await playFromHand(p,i,true);}}
 }
