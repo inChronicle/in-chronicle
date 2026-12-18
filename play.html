@@ -89,6 +89,7 @@ button.small{padding:5px 9px;font-size:12px}
 .unit .st{font-weight:800;font-size:13px;text-align:right}
 .unit .st .hurt{color:#b00020}
 .unit .tag{position:absolute;top:2px;right:4px;font-size:9px;color:#888}
+.unit .tag.sick{background:#ffd21f;color:#1a1a1a;font-weight:800;padding:1px 5px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.35);z-index:1}
 .empty{color:#999;font-size:12px;margin:auto}
 #hand{display:flex;gap:6px;overflow-x:auto;padding:6px 2px;min-height:104px}
 .hcard{flex:0 0 104px;background:#fff;border:2px solid #888;border-radius:8px;padding:5px 6px;text-align:left}
@@ -1063,7 +1064,7 @@ const act=ownerIdx===0&&G.turn===0&&!busy&&!G.over&&(canAttack(p,u)||((effNo(u)=
 const st=c.kind==="ユニット"?`<div class="st">${effAtk(p,u)}/<span class="${u.dmg?"hurt":""}">${curHp(u)}</span></div>`:"";
 const tag=u.tapped?"行動済み":(u.sick&&c.kind==="ユニット"&&!hasKw(u,"速攻")?"召喚酔い":"");
 return `<button class="unit attr-${c.attr} ${c.kind==="レリック"?"relic":""} ${u.tapped?"tapped":""} ${act?"actionable":""}" data-owner="${ownerIdx}" data-uid="${u.uid}">
-<span class="tag">${tag}</span><div class="nm">${esc(c.name)}</div><div class="eff">${esc(c.text)}</div>${st}</button>`;
+<span class="tag${tag==="召喚酔い"?" sick":""}">${tag}</span><div class="nm">${esc(c.name)}</div><div class="eff">${esc(c.text)}</div>${st}</button>`;
 }).join("");
 }
 function render(){
