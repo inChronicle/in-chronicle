@@ -932,6 +932,14 @@ p.relicUsed[u.uid]=true;manaFromDeck(p);
 }
 render();
 }
+/* No.44「魔石の採掘場」(2026-12-18): 任意→強制。ターン終了時に未使用分を自動で発動する。
+   山札が無ければ置けないだけで敗北しない。手動で早めに使うことは可能。 */
+async function forceRelic44(p){
+for(const u of p.field.slice()){
+if(G.over)return;
+if(effNo(u)===44&&!p.relicUsed[u.uid])await activateRelic(p,u);
+}
+}
 /* ===== ターン進行 ===== */
 async function startTurn(idx){
 if(G.over)return;
@@ -1043,6 +1051,7 @@ target=killable&&effAtk(o,killable)>=3000?{type:"unit",unit:killable}:{type:"gua
 await doAttack(p,u,target);
 render();await sleep(400);
 }
+await forceRelic44(p);
 log(p.name+"はターンを終了した");render();
 }
 
@@ -1209,7 +1218,7 @@ $("btnEndTurn").onclick=async()=>{
 if(busy||!G||G.over||G.turn!==0)return;
 playSE("pera"); /* ターン終了 */
 busy=true;render();
-try{log("あなたはターンを終了した");await processEndTurnRevive52();if(!G.over)await startTurn(1);}
+try{await forceRelic44(G.players[0]);log("あなたはターンを終了した");await processEndTurnRevive52();if(!G.over)await startTurn(1);}
 finally{busy=false;render();}
 };
 $("btnQuit").onclick=()=>{
@@ -1223,7 +1232,7 @@ if(typeof module!=="undefined"&&module.exports){
 module.exports={CARDS,PRESETS,CARD,validateDeck,encodeDeck,decodeDeck,startGame,startTurn,loadDecks,saveDecks,
 destroyUnit,enterField,processEndTurnRevive52,afterDestroy,playSE,setSEEnabled,getSEEnabled:()=>seEnabled,damageUnits,breakGuards,drawCards,
 getG:()=>G,setFast:()=>{if(G)G.fast=true;},showDetail,showModal,endGame,onHandClick,onFieldClick,barHTML,addToMana,
-resolveSpell,playFromHand,maybeTrigger,confirmOpponentSpell};
+resolveSpell,playFromHand,maybeTrigger,confirmOpponentSpell,activateRelic,forceRelic44};
 }
 
 </script>
