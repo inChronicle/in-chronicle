@@ -633,7 +633,7 @@ function canCastSpell(p,no,handIdx){
       &&p.grave.some(n=>CARD[n].kind==="ユニット"&&CARD[n].cost<=4)&&p.field.length<5;
     case 32:return p.deck.length>0;
     case 34:return p.guard.length<o.guard.length;
-    case 36:return p.guard.length!==o.guard.length;
+    case 36:return p.guard.length+o.guard.length>0;
     case 40:return o.guard.length>0&&!guardProtected(o);
     case 55:return o.field.some(u=>isUnit(u)&&CARD[effNo(u)].cost<=2);
     default:return true;
@@ -701,11 +701,16 @@ async function resolveSpell(p,no){
       if(v!==null&&v!==undefined){addToHand(p,v);top.filter(n=>n!==v).forEach(n=>p.grave.push(n));log(CARD[v].name+"を手札に加えた");}
       break;}
     case 34:drawCards(p,2);break;
-    case 36:{const diff=Math.abs(p.guard.length-o.guard.length);
-      const more=p.guard.length>o.guard.length?p:o;
-      if(guardProtected(more)){log("バリアは守られていて破壊できない");}
-      else{for(let i=0;i<diff&&more.guard.length;i++)more.grave.push(more.guard.pop());
-        playSE("barin");log(more.name+"のバリアが"+diff+"枚破壊された");}break;}
+    case 36:{/* 多い方のバリアを1枚破壊。同数なら互いに1枚ずつ。
+       破壊されたバリアは墓地へ（トリガーは発動しない）。守られている側は破壊されない。 */
+      const targets=p.guard.length===o.guard.length?[p,o]:[p.guard.length>o.guard.length?p:o];
+      let broke=0;
+      for(const t of targets){
+        if(t.guard.length&&!guardProtected(t)){t.grave.push(t.guard.pop());broke++;
+          log(t.name+"のバリアが1枚破壊された（残り"+t.guard.length+"）");}
+        else if(t.guard.length){log(t.name+"のバリアは守られていて破壊できない");}}
+      if(broke)playSE("barin");
+      break;}
     case 40:{if(o.guard.length&&!guardProtected(o)){o.grave.push(o.guard.pop());playSE("barin");log(o.name+"のバリアが1枚破壊された（残り"+o.guard.length+"）");}break;}
     case 41:{for(let k=0;k<3&&p.grave.length;k++){
         const ai=p.grave.slice().sort((a,b)=>CARD[b].cost-CARD[a].cost)[0];
@@ -979,7 +984,7 @@ switch(no){
 case 10:case 20:case 22:return spellTargets(p,no).some(u=>effAtk(o,u)>=2000);
 case 16:return o.field.filter(isUnit).length>=2||o.field.some(u=>isUnit(u)&&effAtk(o,u)>=4000);
 case 27:return o.field.filter(isUnit).length>=3&&o.field.filter(isUnit).length>p.field.filter(isUnit).length;
-case 36:return o.guard.length>p.guard.length+1;
+case 36:return o.guard.length>p.guard.length;
 case 40:return o.guard.length>0;
 case 55:return o.field.filter(u=>isUnit(u)&&CARD[effNo(u)].cost<=2).length>=2;
 case 21:return p.hand.length<=2;
