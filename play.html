@@ -471,16 +471,18 @@ for(let i=0;i<n;i++){if(!p.deck.length){log(p.name+"は山札がなく引けな�
 function mandatoryDraw(p){
 if(p.deck.length){addToHand(p,p.deck.pop());return true;}
 if(p.guard.length){addToHand(p,p.guard.pop());log(p.name+"は山札切れのためバリアを手札に加えた");return true;}
-log(p.name+"は山札もバリアもなく敗北");endGame(opp(p));return false;
+log(p.name+"は山札もバリアもなく敗北");endGame(opp(p),p.name+"の山札とバリアがなくなったため");return false;
 }
-function endGame(winner){
-if(!G||G.over)return;G.over=true;G.winner=winner;
-log(""+winner.name+"の勝ち！");render();
+function endGame(winner,reason){
+if(!G||G.over)return;G.over=true;G.winner=winner;G.endReason=reason||"決着条件を満たしたため";
+log(G.endReason+"、"+winner.name+"の勝ち！");render();
 /* 勝利はティロン、敗北はデデドン（高速・AI同士の検証時は鳴らさない） */
 if(!G.fast&&!G.players[0].isAI)playSE(winner===G.players[0]?"tiron":"dededon");
 if(typeof document!=="undefined"&&!G.fast){
-setTimeout(()=>showModal(winner.isAI?"敗北…":"勝利！",
-`<div class="detail">${esc(winner.name)}の勝ちです。</div>`,
+const human=G.players[0];
+const title=human.isAI?"決着":(winner===human?"勝利！":"敗北…");
+setTimeout(()=>showModal(title,
+`<div class="detail">${esc(G.endReason)}、${esc(winner.name)}の勝ちです。</div>`,
 [{label:"ホームに戻る",value:"home"},{label:"盤面を見る",value:"stay"}]).then(v=>{if(v==="home"){refreshHome();showScreen("scrHome");}}),600);
 }
 }
@@ -884,7 +886,7 @@ o,blockers,aiBlock,true);
 if(b){b.tapped=true;log(o.name+"の「"+effCard(b).name+"」がブロック");target={type:"unit",unit:b};render();}
 }
 if(target.type==="direct"){
-if(o.guard.length===0){log("直接攻撃が通った！");endGame(p);return;}
+if(o.guard.length===0){log("直接攻撃が通った！");endGame(p,o.name+"のバリアが0枚の状態で直接攻撃が通ったため");return;}
 target={type:"guard"};
 }
 if(target.type==="guard"){
@@ -938,7 +940,7 @@ async function startGame(myDeck,aiDeck,fast,bothAI){
 uidSeq=1;
 const me=newPlayer(bothAI?"AI-1":"あなた",!!bothAI,myDeck.cards);
 const ai=newPlayer("AI",true,aiDeck.cards);
-G={players:[me,ai],turn:0,firstTurn:true,over:false,winner:null,logs:[],fast:!!fast,pendingRevive52:[]};
+G={players:[me,ai],turn:0,firstTurn:true,over:false,winner:null,endReason:null,logs:[],fast:!!fast,pendingRevive52:[]};
 const myG=G;
 if(!G.fast&&!me.isAI)playSE("tiron"); /* ゲーム開始時（高速・AI同士の検証時は鳴らさない） */
 /* 演出ONの時だけ、バリア5枚を1枚ずつペラ音を鳴らしながら追加する（OFF・高速時は即時） */
@@ -1064,7 +1066,7 @@ $("barAi").classList.toggle("turn",G.turn===1&&!G.over);
 $("barMe").classList.toggle("turn",G.turn===0&&!G.over);
 $("fieldAi").innerHTML=fieldHTML(ai,1);
 $("fieldMe").innerHTML=fieldHTML(me,0);
-$("turnInfo").textContent=G.over?(G.winner?("決着："+G.winner.name+"の勝ち"):"対戦終了"):(G.turn===0?("あなたのターン"+(attackForbidden(me)?"（不自由の鉄格子：攻撃できない）":"")):("AIのターン…"+(attackForbidden(ai)?"（不自由の鉄格子：攻撃できない）":"")));
+$("turnInfo").textContent=G.over?(G.winner?("決着："+(G.endReason?G.endReason+"、":"")+G.winner.name+"の勝ち"):"対戦終了"):(G.turn===0?("あなたのターン"+(attackForbidden(me)?"（不自由の鉄格子：攻撃できない）":"")):("AIのターン…"+(attackForbidden(ai)?"（不自由の鉄格子：攻撃できない）":"")));
 $("hand").innerHTML=me.hand.map((n,i)=>{
 const c=CARD[n];const ok=G.turn===0&&!busy&&canPlay(me,i);
 return `<button class="hcard attr-${c.attr} ${ok?"playable":""}" data-hand="${i}">
