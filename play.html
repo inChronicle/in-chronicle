@@ -627,8 +627,22 @@ function canCastSpell(p,no,handIdx){
     default:return true;
   }
 }
+/* 相手（AI）がスペルを発動した時は、効果が適用される前に詳細ウィンドウで確認する。
+   ログを見ないと何をされたか分からない、という問題への対応。
+   自分のスペルは今まで通り確認なし。トリガー・コストなし発動も resolveSpell を
+   通るため同じく確認が出る。AI同士・高速検証（G.fast）では止まらない。 */
+async function confirmOpponentSpell(p,no){
+  if(!p.isAI||!G||G.over||G.fast||G.players[0].isAI||typeof document==="undefined")return;
+  const c=CARD[no];
+  playSE("pera"); /* 演出ONの時は詳細を開く音 */
+  render();
+  await showModal("相手のスペル発動：No."+String(no).padStart(2,"0")+" "+c.name,
+    detailHTML(no)+'<div class="detail">相手がこのスペルを発動しました。「確認」を押すと効果が適用されます。</div>',
+    [{label:"確認",value:true}]);
+}
 async function resolveSpell(p,no){
   const o=opp(p);const c=CARD[no];
+  await confirmOpponentSpell(p,no); /* 確認を押すまで効果は適用されない */
   log(p.name+"は「"+c.name+"」を使った");
   switch(no){
     case 4:{const units=p.field.filter(isUnit);
@@ -1195,7 +1209,8 @@ initUI();
 if(typeof module!=="undefined"&&module.exports){
 module.exports={CARDS,PRESETS,CARD,validateDeck,encodeDeck,decodeDeck,startGame,startTurn,loadDecks,saveDecks,
 destroyUnit,enterField,processEndTurnRevive52,afterDestroy,playSE,setSEEnabled,getSEEnabled:()=>seEnabled,damageUnits,breakGuards,drawCards,
-getG:()=>G,setFast:()=>{if(G)G.fast=true;},showDetail,showModal,endGame,onHandClick,onFieldClick,barHTML,addToMana};
+getG:()=>G,setFast:()=>{if(G)G.fast=true;},showDetail,showModal,endGame,onHandClick,onFieldClick,barHTML,addToMana,
+resolveSpell,playFromHand,maybeTrigger,confirmOpponentSpell};
 }
 
 </script>
