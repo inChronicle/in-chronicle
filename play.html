@@ -292,11 +292,20 @@ function playSE(type,delayMs){
       seTone(ctx,t0+i*0.09,0.30,fr*2,0.045,"sine");
     });
   }else if(type==="dededon"){
-    /* 重い「デデドン」：低い打撃を3回、最後は長く沈む */
+    /* 重い「デデドン」：低い打撃を3回、最後は長く沈む。
+       低音だけだとスマホのスピーカーで聞こえないため、基音の倍音（2・3・4・6・8倍）と
+       中音域の打撃ノイズを足して聞き取りやすくした（聴感は勝利音ティロンと同程度）。
+       倍音は基音より早く減衰させ、尾は低く沈む性格を残す */
     [[0,196,0.20],[0.17,164,0.20],[0.36,110,0.55]].forEach(([dt,fr,dur])=>{
-      seTone(ctx,t0+dt,dur,fr,0.28,"triangle");
-      seTone(ctx,t0+dt,dur,fr/2,0.20,"sine");
-      seNoise(ctx,t0+dt,Math.min(dur,0.18),"lowpass",420,80,0.7,0.22);
+      seTone(ctx,t0+dt,dur,fr,0.24,"triangle");
+      seTone(ctx,t0+dt,dur,fr/2,0.17,"sine");
+      seNoise(ctx,t0+dt,Math.min(dur,0.18),"lowpass",420,80,0.7,0.19);
+      seTone(ctx,t0+dt,dur,fr*2,0.13,"triangle");
+      seTone(ctx,t0+dt,dur,fr*3,0.09,"sine");
+      seTone(ctx,t0+dt,dur*0.85,fr*4,0.12,"sine");
+      seTone(ctx,t0+dt,dur*0.7,fr*6,0.09,"sine");
+      seTone(ctx,t0+dt,dur*0.55,fr*8,0.05,"sine");
+      seNoise(ctx,t0+dt,0.12,"bandpass",1500,650,0.9,0.16);
     });
   }
 }
