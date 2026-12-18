@@ -221,7 +221,7 @@ function toast(msg){const t=$("toast");if(!t)return;t.textContent=msg;t.style.di
 /* ===== 演出（効果音）オプション =====
    基本はOFF。録画時など使いたい時だけヘッダーのボタンで都度ONにする（保存しない）。
    音はWeb Audio APIで合成するため外部素材は使わない（権利問題なし）。
-   ペラっ：カードが場に出た時・手札に加わった時
+   ペラっ：カードが場に出た時・手札に加わった時（開始時のバリア追加・バリアドロー・カード詳細を開く時も）
    バリン：ユニットやバリアが破壊された時
    ザクッ：ユニットがダメージを受けた時 */
 let seEnabled=false,seCtx=null;
@@ -262,7 +262,7 @@ function seTone(ctx,t0,dur,freq,peak,type){
 }
 function playSE(type,delayMs){
   if(!seEnabled)return;
-  const now=Date.now();
+  const now=Date.now()+(delayMs||0); /* 遅延再生分も実再生時刻で間引く */
   if(seLast[type]&&now-seLast[type]<70)return; /* 同時多発時は間引く */
   seLast[type]=now;
   const ctx=seEnsureCtx();if(!ctx)return;
@@ -290,6 +290,7 @@ function setSEEnabled(on){
   return seEnabled;
 }
 function addToHand(p,no){p.hand.push(no);playSE("pera");}
+function addToMana(p,no){p.mana.push(no);playSE("pera");} /* マナに置く時もペラっ */
 
 /* ===== 保存（localStorage、使えない環境ではメモリのみ） ===== */
 const LS_KEY="inChronicleDecksV1";
@@ -567,14 +568,14 @@ const u={uid:uidSeq++,no,copyNo:null,tapped:false,sick:true,dmg:0};
 p.field.push(u);playSE("pera");return u;
 }
 function manaFromDeck(p){
-if(p.deck.length){p.mana.push(p.deck.pop());log(p.name+"は山札の上からマナを置いた（マナ"+p.mana.length+"）");}
+if(p.deck.length){addToMana(p,p.deck.pop());log(p.name+"は山札の上からマナを置いた（マナ"+p.mana.length+"）");}
 }
 async function handToMana(p,title){
 if(!p.hand.length)return;
 const aiIdx=p.hand.map((n,i)=>i).sort((a,b)=>CARD[p.hand[b]].cost-CARD[p.hand[a]].cost)[0];
 const i=await pickHandCard(p,title||"手札1枚を裏向きでマナに置く",aiIdx,false);
 if(i===null||i===undefined)return;
-p.mana.push(p.hand.splice(i,1)[0]);log(p.name+"は手札をマナに置いた（マナ"+p.mana.length+"）");
+addToMana(p,p.hand.splice(i,1)[0]);log(p.name+"は手札をマナに置いた（マナ"+p.mana.length+"）");
 }
 
 /* ===== スペル解決・登場時効果 ===== */
@@ -806,7 +807,7 @@ const g=defenderP.guard.pop();broke++;playSE("barin");
 if(attackerUnit&&effNo(attackerUnit)===7){
 defenderP.grave.push(g);log(defenderP.name+"のバリア「"+CARD[g].name+"」は墓地へ置かれた（残り"+defenderP.guard.length+"）");
 }else{
-defenderP.hand.push(g);log(defenderP.name+"のバリアがブレイクされた（残り"+defenderP.guard.length+"）");
+defenderP.hand.push(g);playSE("pera",160);log(defenderP.name+"のバリアがブレイクされた（残り"+defenderP.guard.length+"）");
 render();
 await maybeTrigger(defenderP,g);
 }
@@ -897,18 +898,32 @@ G.firstTurn=false;
 render();
 if(p.isAI&&!G.over){await aiTurn(p);if(!G.over){await processEndTurnRevive52();if(!G.over)await startTurn(1-idx);}}
 }
-function startGame(myDeck,aiDeck,fast,bothAI){
+async function startGame(myDeck,aiDeck,fast,bothAI){
 uidSeq=1;
 const me=newPlayer(bothAI?"AI-1":"あなた",!!bothAI,myDeck.cards);
 const ai=newPlayer("AI",true,aiDeck.cards);
 G={players:[me,ai],turn:0,firstTurn:true,over:false,winner:null,logs:[],fast:!!fast,pendingRevive52:[]};
-for(const p of G.players){for(let i=0;i<5;i++)p.guard.push(p.deck.pop());for(let i=0;i<5;i++)p.hand.push(p.deck.pop());}
+const myG=G;
+/* 演出ONの時だけ、バリア5枚を1枚ずつペラ音を鳴らしながら追加する（OFF・高速時は即時） */
+const animate=seEnabled&&!G.fast&&typeof document!=="undefined";
+if(animate){busy=true;G.setupReveal=true;render();await sleep(200);}
+for(const p of [ai,me]){ /* 画面の上（AI）から下（あなた）の順に置く */
+for(let i=0;i<5;i++){
+if(G!==myG)return; /* 途中で対戦をやめて別の対戦が始まった場合 */
+p.guard.push(p.deck.pop());
+if(animate){playSE("pera");render();if(seEnabled)await sleep(130);}
+}
+}
+if(G!==myG||G.over){if(G===myG){G.setupReveal=false;busy=false;}return;}
+if(animate)G.setupReveal=false;
+for(const p of G.players){for(let i=0;i<5;i++)p.hand.push(p.deck.pop());}
 const firstIdx=Math.random()<0.5?0:1;
 const first=G.players[firstIdx],second=G.players[1-firstIdx];
-first.hand.push(first.guard.pop()); /* バリアドロー */
+addToHand(first,first.guard.pop()); /* バリアドロー（ペラっ） */
 second.hand.push(second.deck.pop()); /* 後攻追加ドロー（初ターンの通常ドローと合わせて2枚） */
 log("対戦開始："+myDeck.name+" vs "+aiDeck.name);
 log(first.name+"が先攻（バリア4・手札6）、"+second.name+"が後攻（バリア5・手札6→初ターンに7）");
+if(animate){render();await sleep(200);if(G!==myG)return;busy=false;if(G.over)return;}
 render();
 return startTurn(firstIdx);
 }
@@ -938,7 +953,7 @@ let idx=p.hand.map((n,i)=>i).sort((a,b)=>{
 const sa=(counts[p.hand[a]]>1?10:0)+CARD[p.hand[a]].cost;
 const sb=(counts[p.hand[b]]>1?10:0)+CARD[p.hand[b]].cost;
 return sb-sa;})[0];
-p.mana.push(p.hand.splice(idx,1)[0]);p.manaPlaced=true;
+addToMana(p,p.hand.splice(idx,1)[0]);p.manaPlaced=true;
 log(p.name+"はマナを置いた（マナ"+p.mana.length+"）");render();await sleep(350);
 }
 /* レリック起動 */
@@ -987,8 +1002,9 @@ function barHTML(p,label){
 const remain=p.mana.length-p.budget;
 const revive52=p.has52?`　守り手復活${p.revive52Used?"使用済み":"未使用"}`:"";
 p.guardMax=Math.max(p.guardMax||5,p.guard.length);
+const guardSlots=(G&&G.setupReveal)?p.guard.length:p.guardMax; /* 開始演出中は追加された分だけ表示 */
 let bcards="";
-for(let i=0;i<p.guardMax;i++)bcards+=`<span class="bcardback${i<p.guard.length?"":" broken"}"></span>`;
+for(let i=0;i<guardSlots;i++)bcards+=`<span class="bcardback${i<p.guard.length?"":" broken"}"></span>`;
 return `<span class="who">${esc(label)}</span><span class="barrier"><span>バリア</span><span class="bcards" role="img" aria-label="バリア残り${p.guard.length}枚" title="バリア残り${p.guard.length}枚">${bcards}</span></span><span class="stats">マナ${p.mana.length}（残り予算${remain}）　山札${p.deck.length}　手札${p.hand.length}　墓地${p.grave.length}${revive52}</span>`;
 }
 function fieldHTML(p,ownerIdx){
@@ -1011,7 +1027,7 @@ $("barAi").classList.toggle("turn",G.turn===1&&!G.over);
 $("barMe").classList.toggle("turn",G.turn===0&&!G.over);
 $("fieldAi").innerHTML=fieldHTML(ai,1);
 $("fieldMe").innerHTML=fieldHTML(me,0);
-$("turnInfo").textContent=G.over?("決着："+G.winner.name+"の勝ち"):(G.turn===0?("あなたのターン"+(attackForbidden(me)?"（不自由の鉄格子：攻撃できない）":"")):("AIのターン…"+(attackForbidden(ai)?"（不自由の鉄格子：攻撃できない）":"")));
+$("turnInfo").textContent=G.over?(G.winner?("決着："+G.winner.name+"の勝ち"):"対戦終了"):(G.turn===0?("あなたのターン"+(attackForbidden(me)?"（不自由の鉄格子：攻撃できない）":"")):("AIのターン…"+(attackForbidden(ai)?"（不自由の鉄格子：攻撃できない）":"")));
 $("hand").innerHTML=me.hand.map((n,i)=>{
 const c=CARD[n];const ok=G.turn===0&&!busy&&canPlay(me,i);
 return `<button class="hcard attr-${c.attr} ${ok?"playable":""}" data-hand="${i}">
@@ -1031,6 +1047,7 @@ const img=IMGS[no]?`<img src="${IMGS[no]}" alt="">`:"";
 return `${img}<div class="detail">コスト${c.cost}　${c.attr}属性　${c.kind}${c.tribes.length?"　"+c.tribes.join("/"):""}${c.atk!==null?`<br>ATK${c.atk} / HP${c.hp}`:""}<br>${esc(c.text)}</div>`;
 }
 async function showDetail(no){
+playSE("pera"); /* カード詳細を開く時 */
 const c=CARD[no];
 await showModal("No."+String(no).padStart(2,"0")+" "+c.name,detailHTML(no),[{label:"閉じる",value:null}]);
 }
@@ -1042,11 +1059,12 @@ const opts=[];
 if(canPlay(me,i))opts.push({label:"使う（コスト"+c.cost+"）",value:"play"});
 if(!me.manaPlaced)opts.push({label:"マナに置く",value:"mana"});
 opts.push({label:"キャンセル",value:null});
+playSE("pera"); /* カード詳細を開く時 */
 const v=await showModal("No."+String(no).padStart(2,"0")+" "+c.name,detailHTML(no),opts);
 if(!v)return;
 busy=true;render();
 try{
-if(v==="mana"){me.mana.push(me.hand.splice(i,1)[0]);me.manaPlaced=true;log("あなたはマナを置いた（マナ"+me.mana.length+"）");}
+if(v==="mana"){addToMana(me,me.hand.splice(i,1)[0]);me.manaPlaced=true;log("あなたはマナを置いた（マナ"+me.mana.length+"）");}
 else if(v==="play")await playFromHand(me,i,false);
 }finally{busy=false;render();}
 }
@@ -1060,6 +1078,7 @@ const opts=[];
 if(canAttack(me,u))opts.push({label:"攻撃する",value:"attack"});
 if((effNo(u)===31||effNo(u)===44)&&!me.relicUsed[u.uid])opts.push({label:"レリック効果を使う",value:"relic"});
 opts.push({label:"キャンセル",value:null});
+playSE("pera"); /* カード詳細を開く時 */
 const v=await showModal("No."+String(effNo(u)).padStart(2,"0")+" "+c.name,detailHTML(effNo(u)),opts);
 if(!v)return;
 busy=true;render();
@@ -1145,7 +1164,7 @@ initUI();
 if(typeof module!=="undefined"&&module.exports){
 module.exports={CARDS,PRESETS,CARD,validateDeck,encodeDeck,decodeDeck,startGame,startTurn,loadDecks,saveDecks,
 destroyUnit,enterField,processEndTurnRevive52,afterDestroy,playSE,setSEEnabled,getSEEnabled:()=>seEnabled,damageUnits,breakGuards,drawCards,
-getG:()=>G,setFast:()=>{if(G)G.fast=true;}};
+getG:()=>G,setFast:()=>{if(G)G.fast=true;},showDetail,onHandClick,onFieldClick,barHTML,addToMana};
 }
 
 </script>
